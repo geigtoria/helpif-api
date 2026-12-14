@@ -9,6 +9,5 @@ public record ChamadoRequestDTO(
         @NotBlank(message = "Campo obrigatório") @Size(max = 255) String local,
         @Size(max = 50) String patrimonio,
         Prioridade prioridade,
-        @NotNull(message = "Campo obrigatório") Long solicitanteId,
         @NotNull(message = "Campo obrigatório") Long categoriaId
 ) {}

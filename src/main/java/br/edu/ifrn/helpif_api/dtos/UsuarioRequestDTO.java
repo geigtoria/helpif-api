@@ -7,6 +7,6 @@ public record UsuarioRequestDTO(
         @NotBlank(message = "Campo obrigatório") @Size(max = 255) String nome,
         @NotBlank(message = "Campo obrigatório") @Email(message = "Email inválido") @Size(max = 255) String email,
         @NotBlank(message = "Campo obrigatório") @Size(max = 255) String matricula,
-        @NotNull(message = "Campo obrigatório") TipoUsuario tipo,
+        @NotBlank @Size(min = 8, max = 72) String senha,
         Long setorId
 ) {}

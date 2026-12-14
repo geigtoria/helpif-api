@@ -10,7 +10,26 @@ import java.util.List;
 @Table(name = "usuarios")
 @Getter
 @Setter
-public class Usuario {
+public class Usuario implements org.springframework.security.core.userdetails.UserDetails {
+    @Column(nullable = false)
+    private String senha;
+
+    private boolean ativo = true;
+
+    @Override
+    public String getUsername() { return email; }
+
+    @Override
+    public String getPassword() { return senha; }
+
+    @Override
+    public boolean isEnabled() { return ativo; }
+
+    @Override
+    public List<org.springframework.security.core.authority.SimpleGrantedAuthority> getAuthorities() {
+        return List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + tipo));
+    }
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

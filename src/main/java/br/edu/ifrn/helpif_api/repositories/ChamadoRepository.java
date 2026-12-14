@@ -11,6 +11,7 @@ import java.util.Optional;
 
 public interface ChamadoRepository extends JpaRepository<Chamado, Long> {
     boolean existsByCategoria_Setor_Id(Long setorId);
+    boolean existsByTecnico_IdAndStatus(Long tecnicoId, StatusChamado status);
     boolean existsByCategoria_Id(Long categoriaId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

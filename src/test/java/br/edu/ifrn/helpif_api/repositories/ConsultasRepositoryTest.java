@@ -28,6 +28,7 @@ class ConsultasRepositoryTest {
     private Usuario criarSolicitante(String nome) {
         Usuario usuario = new Usuario();
         usuario.setNome(nome);
+        usuario.setSenha("!");
         usuario.setEmail(UUID.randomUUID() + "@example.com");
         usuario.setMatricula("12345");
         usuario.setTipo(TipoUsuario.SOLICITANTE);

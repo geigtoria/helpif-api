@@ -3,6 +3,9 @@ services:
     build:
       context: .
     environment:
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_TTL: ${JWT_TTL:-3600}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-HelpIF-demo-2026}
       DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-helpif}
       DB_USERNAME: ${DB_USERNAME:-helpif}
       DB_PASSWORD: ${DB_PASSWORD:-helpif_dev}
@@ -14,7 +17,6 @@ services:
 
   postgres:
     image: postgres:16
-    container_name: helpif-postgres
     environment:
       POSTGRES_DB: ${DB_NAME:-helpif}
       POSTGRES_USER: ${DB_USERNAME:-helpif}

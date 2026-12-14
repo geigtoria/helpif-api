@@ -1,5 +1,6 @@
 package br.edu.ifrn.helpif_api.controllers;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import br.edu.ifrn.helpif_api.dtos.ChamadoResponseDTO;
 import br.edu.ifrn.helpif_api.entities.StatusChamado;
 import br.edu.ifrn.helpif_api.services.ChamadoService;
@@ -30,7 +31,7 @@ public class UsuarioController {
 
     @PostMapping
     public ResponseEntity<UsuarioResponseDTO> criar(@Valid @RequestBody UsuarioRequestDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.criar(dto));
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.criar(dto, TipoUsuario.TECNICO));
     }
 
     @GetMapping
@@ -48,17 +49,23 @@ public class UsuarioController {
     }
 
     @GetMapping("/{id}/chamados")
-    public ResponseEntity<Page<ChamadoResponseDTO>> listarChamados(
+    public ResponseEntity<Page<ChamadoResponseDTO>> listarChamados(@AuthenticationPrincipal(expression = "id") Long usuarioId,
             @PathVariable Long id,
             @RequestParam(required = false) StatusChamado status,
             @PageableDefault(size = 10, sort = "dataAbertura",
                     direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(chamadoService.listarPorUsuario(id, status, pageable));
+        return ResponseEntity.ok(chamadoService.listarPorUsuario(usuarioId, id, status, pageable));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<UsuarioResponseDTO> atualizar(
             @PathVariable Long id, @Valid @RequestBody UsuarioRequestDTO dto) {
         return ResponseEntity.ok(service.atualizar(id, dto));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> desativar(@PathVariable Long id) {
+        service.desativar(id);
+        return ResponseEntity.noContent().build();
     }
 }

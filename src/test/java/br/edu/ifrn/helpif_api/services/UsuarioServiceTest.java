@@ -1,5 +1,6 @@
 package br.edu.ifrn.helpif_api.services;
 
+import br.edu.ifrn.helpif_api.mappers.*;
 import br.edu.ifrn.helpif_api.dtos.UsuarioRequestDTO;
 import br.edu.ifrn.helpif_api.entities.*;
 import br.edu.ifrn.helpif_api.exceptions.RegraNegocioException;
@@ -13,24 +14,25 @@ import static org.mockito.Mockito.*;
 class UsuarioServiceTest {
     private final UsuarioRepository repository = mock(UsuarioRepository.class);
     private final SetorRepository setores = mock(SetorRepository.class);
-    private final UsuarioService service = new UsuarioService(repository, setores);
+    private final UsuarioService service = new UsuarioService(null, repository, setores,
+            new UsuarioMapperImpl(), new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(), mock(ChamadoRepository.class));
 
     private UsuarioRequestDTO dados(TipoUsuario tipo, Long setorId) {
-        return new UsuarioRequestDTO(" Ana ", "ana@ifrn.edu.br", "123", tipo, setorId);
+        return new UsuarioRequestDTO(" Ana ", "ana@ifrn.edu.br", "123", "teste1234", setorId);
     }
 
     @Test
     void rejeitaEmailDuplicado() {
         when(repository.existsByEmailIgnoreCase("ana@ifrn.edu.br")).thenReturn(true);
         assertThrows(RegraNegocioException.class,
-                () -> service.criar(dados(TipoUsuario.SOLICITANTE, null)));
+                () -> service.criar(dados(TipoUsuario.SOLICITANTE, null), TipoUsuario.SOLICITANTE));
         verify(repository, never()).saveAndFlush(any());
     }
 
     @Test
     void tecnicoPrecisaDeSetor() {
         assertThrows(RegraNegocioException.class,
-                () -> service.criar(dados(TipoUsuario.TECNICO, null)));
+                () -> service.criar(dados(TipoUsuario.TECNICO, null), TipoUsuario.TECNICO));
         verify(repository, never()).saveAndFlush(any());
     }
 
@@ -38,7 +40,7 @@ class UsuarioServiceTest {
     void rejeitaSetorInexistente() {
         when(setores.findById(9L)).thenReturn(Optional.empty());
         ResponseStatusException erro = assertThrows(ResponseStatusException.class,
-                () -> service.criar(dados(TipoUsuario.TECNICO, 9L)));
+                () -> service.criar(dados(TipoUsuario.TECNICO, 9L), TipoUsuario.TECNICO));
         assertEquals(404, erro.getStatusCode().value());
     }
 
@@ -49,7 +51,7 @@ class UsuarioServiceTest {
             usuario.setId(1L);
             return usuario;
         });
-        var resposta = service.criar(dados(TipoUsuario.SOLICITANTE, null));
+        var resposta = service.criar(dados(TipoUsuario.SOLICITANTE, null), TipoUsuario.SOLICITANTE);
         assertEquals("Ana", resposta.nome());
         assertEquals(TipoUsuario.SOLICITANTE, resposta.tipo());
         assertNull(resposta.setorId());

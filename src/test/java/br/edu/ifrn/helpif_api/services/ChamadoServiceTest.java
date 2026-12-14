@@ -1,5 +1,6 @@
 package br.edu.ifrn.helpif_api.services;
 
+import br.edu.ifrn.helpif_api.mappers.*;
 import br.edu.ifrn.helpif_api.dtos.*;
 import br.edu.ifrn.helpif_api.entities.*;
 import br.edu.ifrn.helpif_api.exceptions.RegraNegocioException;
@@ -20,7 +21,8 @@ class ChamadoServiceTest {
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
     private final CategoriaRepository categorias = mock(CategoriaRepository.class);
     private final InteracaoRepository interacoes = mock(InteracaoRepository.class);
-    private final ChamadoService service = new ChamadoService(repository, usuarios, categorias, interacoes);
+    private final ChamadoService service = new ChamadoService(repository, usuarios, categorias, interacoes,
+            new InteracaoMapperImpl(), new ChamadoMapperImpl());
     private Usuario solicitante;
     private Usuario tecnico;
     private Categoria categoria;
@@ -42,6 +44,7 @@ class ChamadoServiceTest {
         chamado.setCategoria(categoria);
         when(repository.buscarParaAtualizar(10L)).thenReturn(Optional.of(chamado));
         when(repository.save(any(Chamado.class))).thenAnswer(i -> i.getArgument(0));
+        when(usuarios.findById(5L)).thenReturn(Optional.of(usuario(5L, TipoUsuario.ADMIN, null)));
         when(usuarios.findById(1L)).thenReturn(Optional.of(solicitante));
         when(usuarios.findById(3L)).thenReturn(Optional.of(tecnico));
         when(categorias.findById(1L)).thenReturn(Optional.of(categoria));
@@ -55,15 +58,15 @@ class ChamadoServiceTest {
         return usuario;
     }
 
-    private ChamadoRequestDTO abertura(Long solicitanteId, Prioridade prioridade) {
+    private ChamadoRequestDTO abertura(Prioridade prioridade) {
         return new ChamadoRequestDTO(" Projetor ", "Sem imagem", "Sala 1", null,
-                prioridade, solicitanteId, 1L);
+                prioridade, 1L);
     }
 
     @Test
     void abreComStatusDataEPrioridadePadrao() {
         LocalDateTime antes = LocalDateTime.now();
-        var resposta = service.abrir(abertura(1L, null));
+        var resposta = service.abrir(1L, abertura(null));
         assertEquals(StatusChamado.ABERTO, resposta.status());
         assertEquals(Prioridade.MEDIA, resposta.prioridade());
         assertEquals("Projetor", resposta.titulo());
@@ -74,25 +77,25 @@ class ChamadoServiceTest {
 
     @Test
     void preservaPrioridadeInformada() {
-        assertEquals(Prioridade.ALTA, service.abrir(abertura(1L, Prioridade.ALTA)).prioridade());
+        assertEquals(Prioridade.ALTA, service.abrir(1L, abertura(Prioridade.ALTA)).prioridade());
     }
 
     @Test
     void tecnicoNaoAbreChamado() {
-        assertThrows(RegraNegocioException.class, () -> service.abrir(abertura(3L, null)));
+        assertThrows(RegraNegocioException.class, () -> service.abrir(3L, abertura(null)));
         verify(repository, never()).save(any());
     }
 
     @Test
     void categoriaInexistenteRetorna404() {
         when(categorias.findById(1L)).thenReturn(Optional.empty());
-        var erro = assertThrows(ResponseStatusException.class, () -> service.abrir(abertura(1L, null)));
+        var erro = assertThrows(ResponseStatusException.class, () -> service.abrir(1L, abertura(null)));
         assertEquals(404, erro.getStatusCode().value());
     }
 
     @Test
     void tecnicoDoSetorAssumeChamadoAberto() {
-        var resposta = service.assumir(10L, new AssumirChamadoDTO(3L));
+        var resposta = service.assumir(10L, 3L);
         assertEquals(StatusChamado.EM_ATENDIMENTO, resposta.status());
         assertEquals(3L, resposta.tecnicoId());
     }
@@ -102,27 +105,27 @@ class ChamadoServiceTest {
         Setor outro = new Setor();
         outro.setId(2L);
         tecnico.setSetor(outro);
-        assertThrows(RegraNegocioException.class, () -> service.assumir(10L, new AssumirChamadoDTO(3L)));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> service.assumir(10L, 3L));
         assertEquals(StatusChamado.ABERTO, chamado.getStatus());
     }
 
     @Test
     void solicitanteNaoAssume() {
-        assertThrows(RegraNegocioException.class, () -> service.assumir(10L, new AssumirChamadoDTO(1L)));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> service.assumir(10L, 1L));
     }
 
     @ParameterizedTest
     @EnumSource(value = StatusChamado.class, names = {"EM_ATENDIMENTO", "RESOLVIDO", "CANCELADO"})
     void naoAssumeChamadoForaDeAberto(StatusChamado status) {
         chamado.setStatus(status);
-        assertThrows(RegraNegocioException.class, () -> service.assumir(10L, new AssumirChamadoDTO(3L)));
+        assertThrows(RegraNegocioException.class, () -> service.assumir(10L, 3L));
     }
 
     @Test
     void tecnicoAtribuidoResolveComSolucaoEData() {
         chamado.setStatus(StatusChamado.EM_ATENDIMENTO);
         chamado.setTecnico(tecnico);
-        var resposta = service.resolver(10L, new ResolverChamadoDTO(3L, " Cabo trocado "));
+        var resposta = service.resolver(10L, 3L, new ResolverChamadoDTO(" Cabo trocado "));
         assertEquals(StatusChamado.RESOLVIDO, resposta.status());
         assertEquals("Cabo trocado", resposta.solucao());
         assertNotNull(resposta.dataFechamento());
@@ -132,8 +135,8 @@ class ChamadoServiceTest {
     void outroUsuarioNaoResolve() {
         chamado.setStatus(StatusChamado.EM_ATENDIMENTO);
         chamado.setTecnico(tecnico);
-        assertThrows(RegraNegocioException.class,
-                () -> service.resolver(10L, new ResolverChamadoDTO(1L, "Resolvido")));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.resolver(10L, 1L, new ResolverChamadoDTO("Resolvido")));
     }
 
     @Test
@@ -141,7 +144,7 @@ class ChamadoServiceTest {
         chamado.setStatus(StatusChamado.EM_ATENDIMENTO);
         chamado.setTecnico(tecnico);
         assertThrows(RegraNegocioException.class,
-                () -> service.resolver(10L, new ResolverChamadoDTO(3L, "   ")));
+                () -> service.resolver(10L, 3L, new ResolverChamadoDTO("   ")));
     }
 
     @ParameterizedTest
@@ -150,26 +153,26 @@ class ChamadoServiceTest {
         chamado.setStatus(status);
         chamado.setTecnico(tecnico);
         assertThrows(RegraNegocioException.class,
-                () -> service.resolver(10L, new ResolverChamadoDTO(3L, "Resolvido")));
+                () -> service.resolver(10L, 3L, new ResolverChamadoDTO("Resolvido")));
     }
 
     @Test
     void solicitanteCancelaChamadoAberto() {
-        var resposta = service.cancelar(10L, new CancelarChamadoDTO(1L));
+        var resposta = service.cancelar(10L, 1L);
         assertEquals(StatusChamado.CANCELADO, resposta.status());
         assertNotNull(resposta.dataFechamento());
     }
 
     @Test
     void outroUsuarioNaoCancela() {
-        assertThrows(RegraNegocioException.class, () -> service.cancelar(10L, new CancelarChamadoDTO(3L)));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> service.cancelar(10L, 3L));
     }
 
     @ParameterizedTest
     @EnumSource(value = StatusChamado.class, names = {"EM_ATENDIMENTO", "RESOLVIDO", "CANCELADO"})
     void naoCancelaForaDeAberto(StatusChamado status) {
         chamado.setStatus(status);
-        assertThrows(RegraNegocioException.class, () -> service.cancelar(10L, new CancelarChamadoDTO(1L)));
+        assertThrows(RegraNegocioException.class, () -> service.cancelar(10L, 1L));
     }
 
     @ParameterizedTest
@@ -177,21 +180,21 @@ class ChamadoServiceTest {
     void encerradoNaoAceitaInteracao(StatusChamado status) {
         chamado.setStatus(status);
         assertThrows(RegraNegocioException.class,
-                () -> service.registrarInteracao(10L, new InteracaoRequestDTO("Teste", 1L)));
+                () -> service.registrarInteracao(10L, 1L, new InteracaoRequestDTO("Teste")));
         verify(interacoes, never()).save(any());
     }
 
     @Test
     void terceiroNaoRegistraInteracao() {
-        assertThrows(RegraNegocioException.class,
-                () -> service.registrarInteracao(10L, new InteracaoRequestDTO("Teste", 3L)));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.registrarInteracao(10L, 3L, new InteracaoRequestDTO("Teste")));
         verify(interacoes, never()).save(any());
     }
 
     @Test
     void solicitanteRegistraInteracaoEmAberto() {
         when(interacoes.save(any(Interacao.class))).thenAnswer(i -> i.getArgument(0));
-        var resposta = service.registrarInteracao(10L, new InteracaoRequestDTO(" Aguardando ", 1L));
+        var resposta = service.registrarInteracao(10L, 1L, new InteracaoRequestDTO(" Aguardando "));
         assertEquals("Aguardando", resposta.texto());
         assertEquals(1L, resposta.autorId());
         assertNotNull(resposta.dataHora());
@@ -203,21 +206,21 @@ class ChamadoServiceTest {
         chamado.setTecnico(tecnico);
         when(interacoes.save(any(Interacao.class))).thenAnswer(i -> i.getArgument(0));
         assertEquals(3L, service.registrarInteracao(10L,
-                new InteracaoRequestDTO("Em análise", 3L)).autorId());
+                3L, new InteracaoRequestDTO("Em análise")).autorId());
     }
 
     @Test
     void chamadoInexistenteRetorna404() {
         when(repository.buscarParaAtualizar(99L)).thenReturn(Optional.empty());
         var erro = assertThrows(ResponseStatusException.class,
-                () -> service.assumir(99L, new AssumirChamadoDTO(3L)));
+                () -> service.assumir(99L, 3L));
         assertEquals(404, erro.getStatusCode().value());
     }
 
     @Test
     void periodoInvertidoRetorna400() {
         var erro = assertThrows(ResponseStatusException.class,
-                () -> service.listar(null, null, null, null, null, null,
+                () -> service.listar(5L, null, null, null, null, null, null,
                         LocalDateTime.of(2026, 10, 30, 12, 0),
                         LocalDateTime.of(2026, 10, 29, 12, 0), PageRequest.of(0, 10)));
         assertEquals(400, erro.getStatusCode().value());
@@ -231,7 +234,7 @@ class ChamadoServiceTest {
         var pagina = PageRequest.of(0, 10);
         when(repository.filtrar(StatusChamado.ABERTO, Prioridade.ALTA, 1L, 2L,
                 3L, 4L, inicio, fim, pagina)).thenReturn(Page.empty(pagina));
-        assertTrue(service.listar(StatusChamado.ABERTO, Prioridade.ALTA, 1L, 2L,
+        assertTrue(service.listar(5L, StatusChamado.ABERTO, Prioridade.ALTA, 1L, 2L,
                 3L, 4L, inicio, fim, pagina).isEmpty());
         verify(repository).filtrar(StatusChamado.ABERTO, Prioridade.ALTA,
                 1L, 2L, 3L, 4L, inicio, fim, pagina);
@@ -242,7 +245,7 @@ class ChamadoServiceTest {
         var pagina = PageRequest.of(0, 10);
         when(repository.filtrar(null, null, null, null, 1L, null, null, null, pagina))
                 .thenReturn(new PageImpl<>(List.of(chamado)));
-        assertEquals(1, service.listarPorUsuario(1L, null, pagina).getTotalElements());
+        assertEquals(1, service.listarPorUsuario(5L, 1L, null, pagina).getTotalElements());
     }
 
     @Test
@@ -250,7 +253,7 @@ class ChamadoServiceTest {
         var pagina = PageRequest.of(0, 10);
         when(repository.filtrar(StatusChamado.EM_ATENDIMENTO, null, null, null,
                 null, 3L, null, null, pagina)).thenReturn(Page.empty(pagina));
-        assertTrue(service.listarPorUsuario(3L, StatusChamado.EM_ATENDIMENTO, pagina).isEmpty());
+        assertTrue(service.listarPorUsuario(5L, 3L, StatusChamado.EM_ATENDIMENTO, pagina).isEmpty());
         verify(repository).filtrar(StatusChamado.EM_ATENDIMENTO, null, null, null,
                 null, 3L, null, null, pagina);
     }
@@ -263,7 +266,7 @@ class ChamadoServiceTest {
         interacao.setAutor(solicitante);
         interacao.setTexto("Aguardando retorno");
         when(interacoes.findByChamado_IdOrderByDataHoraAscIdAsc(10L)).thenReturn(List.of(interacao));
-        var detalhe = service.buscarPorId(10L);
+        var detalhe = service.buscarPorId(10L, 1L);
         assertEquals(10L, detalhe.chamado().id());
         assertEquals("Aguardando retorno", detalhe.interacoes().getFirst().texto());
     }
@@ -271,7 +274,7 @@ class ChamadoServiceTest {
     @Test
     void solicitanteInexistenteNaoAbreChamado() {
         var erro = assertThrows(ResponseStatusException.class,
-                () -> service.abrir(abertura(99L, null)));
+                () -> service.abrir(99L, abertura(null)));
         assertEquals(404, erro.getStatusCode().value());
         verify(repository, never()).save(any());
     }
@@ -279,8 +282,8 @@ class ChamadoServiceTest {
     @Test
     void tecnicoSemSetorNaoAssume() {
         tecnico.setSetor(null);
-        assertThrows(RegraNegocioException.class,
-                () -> service.assumir(10L, new AssumirChamadoDTO(3L)));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.assumir(10L, 3L));
         assertEquals(StatusChamado.ABERTO, chamado.getStatus());
         assertNull(chamado.getTecnico());
         verify(repository, never()).save(any());
@@ -289,7 +292,7 @@ class ChamadoServiceTest {
     @Test
     void tecnicoInexistenteNaoAssume() {
         var erro = assertThrows(ResponseStatusException.class,
-                () -> service.assumir(10L, new AssumirChamadoDTO(99L)));
+                () -> service.assumir(10L, 99L));
         assertEquals(404, erro.getStatusCode().value());
         verify(repository, never()).save(any());
     }
@@ -297,14 +300,14 @@ class ChamadoServiceTest {
     @Test
     void autorInexistenteNaoRegistraInteracao() {
         var erro = assertThrows(ResponseStatusException.class,
-                () -> service.registrarInteracao(10L, new InteracaoRequestDTO("Teste", 99L)));
+                () -> service.registrarInteracao(10L, 99L, new InteracaoRequestDTO("Teste")));
         assertEquals(404, erro.getStatusCode().value());
         verify(interacoes, never()).save(any());
     }
 
     @Test
     void detalheInexistenteRetorna404() {
-        var erro = assertThrows(ResponseStatusException.class, () -> service.buscarPorId(99L));
+        var erro = assertThrows(ResponseStatusException.class, () -> service.buscarPorId(99L, 1L));
         assertEquals(404, erro.getStatusCode().value());
         verifyNoInteractions(interacoes);
     }
@@ -312,7 +315,7 @@ class ChamadoServiceTest {
     @Test
     void usuarioInexistenteNaoListaChamados() {
         var erro = assertThrows(ResponseStatusException.class,
-                () -> service.listarPorUsuario(99L, null, PageRequest.of(0, 10)));
+                () -> service.listarPorUsuario(5L, 99L, null, PageRequest.of(0, 10)));
         assertEquals(404, erro.getStatusCode().value());
         verify(repository, never()).filtrar(any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
