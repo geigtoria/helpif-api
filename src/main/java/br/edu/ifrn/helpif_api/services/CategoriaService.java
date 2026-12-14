@@ -1,5 +1,6 @@
 package br.edu.ifrn.helpif_api.services;
 
+import br.edu.ifrn.helpif_api.mappers.*;
 import br.edu.ifrn.helpif_api.dtos.CategoriaRequestDTO;
 import br.edu.ifrn.helpif_api.dtos.CategoriaResponseDTO;
 import br.edu.ifrn.helpif_api.entities.Categoria;
@@ -16,31 +17,23 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
+@lombok.RequiredArgsConstructor
 public class CategoriaService {
 
     private final CategoriaRepository repository;
     private final SetorRepository setorRepository;
     private final ChamadoRepository chamadoRepository;
 
-    public CategoriaService(
-            CategoriaRepository repository,
-            SetorRepository setorRepository,
-            ChamadoRepository chamadoRepository) {
-        this.repository = repository;
-        this.setorRepository = setorRepository;
-        this.chamadoRepository = chamadoRepository;
-    }
+    private final CategoriaMapper mapper;
 
     @Transactional
     public CategoriaResponseDTO criar(CategoriaRequestDTO dto) {
         Setor setor = encontrarSetor(dto.setorId());
 
-        Categoria categoria = new Categoria();
-        categoria.setNome(dto.nome());
-        categoria.setDescricao(dto.descricao());
+        Categoria categoria = mapper.toEntity(dto);
         categoria.setSetor(setor);
 
-        return new CategoriaResponseDTO(repository.save(categoria));
+        return mapper.toResponse(repository.save(categoria));
     }
 
 
@@ -68,13 +61,13 @@ public class CategoriaService {
             categorias = repository.findAll(pageable);
         }
 
-        return categorias.map(CategoriaResponseDTO::new);
+        return categorias.map(mapper::toResponse);
     }
 
 
     @Transactional(readOnly = true)
     public CategoriaResponseDTO buscarPorId(Long id) {
-        return new CategoriaResponseDTO(encontrarCategoria(id));
+        return mapper.toResponse(encontrarCategoria(id));
     }
 
     @Transactional(readOnly = true)
@@ -93,11 +86,12 @@ public class CategoriaService {
         Categoria categoria = encontrarCategoria(id);
         Setor setor = encontrarSetor(dto.setorId());
 
-        categoria.setNome(dto.nome());
-        categoria.setDescricao(dto.descricao());
+        if (!categoria.getSetor().getId().equals(dto.setorId()) && chamadoRepository.existsByCategoria_Id(id))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Categoria com chamados não pode mudar de setor");
+        mapper.atualizar(dto, categoria);
         categoria.setSetor(setor);
 
-        return new CategoriaResponseDTO(repository.save(categoria));
+        return mapper.toResponse(repository.save(categoria));
     }
 
     @Transactional

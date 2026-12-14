@@ -1,5 +1,6 @@
 package br.edu.ifrn.helpif_api.services;
 
+import br.edu.ifrn.helpif_api.mappers.*;
 import br.edu.ifrn.helpif_api.dtos.SetorRequestDTO;
 import br.edu.ifrn.helpif_api.dtos.SetorResponseDTO;
 import br.edu.ifrn.helpif_api.entities.Setor;
@@ -14,17 +15,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
+@lombok.RequiredArgsConstructor
 public class SetorService {
 
     private final SetorRepository repository;
     private final ChamadoRepository chamadoRepository;
 
-    public SetorService(
-            SetorRepository repository,
-            ChamadoRepository chamadoRepository) {
-        this.repository = repository;
-        this.chamadoRepository = chamadoRepository;
-    }
+    private final SetorMapper mapper;
 
     @Transactional
     public SetorResponseDTO criar(SetorRequestDTO dto) {
@@ -33,11 +30,9 @@ public class SetorService {
                     HttpStatus.CONFLICT, "Sigla já cadastrada");
         }
 
-        Setor setor = new Setor();
-        setor.setNome(dto.nome());
-        setor.setSigla(dto.sigla());
+        Setor setor = mapper.toEntity(dto);
 
-        return new SetorResponseDTO(repository.save(setor));
+        return mapper.toResponse(repository.save(setor));
     }
 
     @Transactional(readOnly = true)
@@ -51,13 +46,13 @@ public class SetorService {
                     nome, pageable);
         }
 
-        return setores.map(SetorResponseDTO::new);
+        return setores.map(mapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public SetorResponseDTO buscarPorId(Long id) {
         Setor setor = encontrarSetor(id);
-        return new SetorResponseDTO(setor);
+        return mapper.toResponse(setor);
     }
 
     @Transactional
@@ -70,10 +65,9 @@ public class SetorService {
                     HttpStatus.CONFLICT, "Sigla já cadastrada");
         }
 
-        setor.setNome(dto.nome());
-        setor.setSigla(dto.sigla());
+        mapper.atualizar(dto, setor);
 
-        return new SetorResponseDTO(repository.save(setor));
+        return mapper.toResponse(repository.save(setor));
     }
 
 

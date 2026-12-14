@@ -32,7 +32,7 @@ public class SetorController {
 
     @PostMapping
     public ResponseEntity<SetorResponseDTO> criar(
-            @Valid @RequestBody SetorRequestDTO dto) {
+            @org.springframework.validation.annotation.Validated(SetorRequestDTO.Completo.class) @RequestBody SetorRequestDTO dto) {
 
         SetorResponseDTO setor = service.criar(dto);
 
@@ -57,8 +57,13 @@ public class SetorController {
     @PutMapping("/{id}")
     public ResponseEntity<SetorResponseDTO> atualizar(
             @PathVariable Long id,
-            @Valid @RequestBody SetorRequestDTO dto) {
+            @org.springframework.validation.annotation.Validated(SetorRequestDTO.Completo.class) @RequestBody SetorRequestDTO dto) {
 
+        return ResponseEntity.ok(service.atualizar(id, dto));
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<SetorResponseDTO> editar(@PathVariable Long id, @Valid @RequestBody SetorRequestDTO dto) {
         return ResponseEntity.ok(service.atualizar(id, dto));
     }
 

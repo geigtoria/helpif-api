@@ -1,5 +1,6 @@
 package br.edu.ifrn.helpif_api.services;
 
+import br.edu.ifrn.helpif_api.mappers.*;
 import br.edu.ifrn.helpif_api.dtos.SetorRequestDTO;
 import br.edu.ifrn.helpif_api.entities.Setor;
 import br.edu.ifrn.helpif_api.repositories.*;
@@ -16,7 +17,7 @@ import static org.mockito.Mockito.*;
 class SetorServiceTest {
     private final SetorRepository repository = mock(SetorRepository.class);
     private final ChamadoRepository chamados = mock(ChamadoRepository.class);
-    private final SetorService service = new SetorService(repository, chamados);
+    private final SetorService service = new SetorService(repository, chamados, new SetorMapperImpl());
 
     private Setor setor() {
         Setor setor = new Setor();
