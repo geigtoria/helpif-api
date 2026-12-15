@@ -1,0 +1,335 @@
+{
+"info": {
+"name": "HelpIF v2",
+"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+},
+"variable": [
+{
+"key": "base",
+"value": "http://localhost:8080"
+},
+{
+"key": "adminSenha",
+"value": "HelpIF-demo-2026"
+}
+],
+"item": [
+{
+"name": "Login ADMIN",
+"request": {
+"method": "POST",
+"url": "{{base}}/auth/login",
+"header": [
+{
+"key": "Content-Type",
+"value": "application/json"
+}
+],
+"body": {
+"mode": "raw",
+"raw": "{\"email\":\"admin@helpif.local\",\"senha\":\"{{adminSenha}}\"}"
+}
+},
+"event": [
+{
+"listen": "test",
+"script": {
+"type": "text/javascript",
+"exec": [
+"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+"pm.collectionVariables.set(\"admin\", pm.response.json().token);",
+"pm.collectionVariables.set(\"rodada\", String(Date.now()));"
+]
+}
+}
+]
+},
+{
+"name": "Cadastrar técnico",
+"request": {
+"method": "POST",
+"url": "{{base}}/usuarios",
+"header": [
+{
+"key": "Authorization",
+"value": "Bearer {{admin}}"
+},
+{
+"key": "Content-Type",
+"value": "application/json"
+}
+],
+"body": {
+"mode": "raw",
+"raw": "{\"nome\":\"Rita\",\"matricula\":\"T{{rodada}}\",\"setorId\":1,\"email\":\"tecnico{{rodada}}@example.org\",\"senha\":\"DemoIFRN2026\"}"
+}
+},
+"event": [
+{
+"listen": "test",
+"script": {
+"type": "text/javascript",
+"exec": [
+"pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+]
+}
+}
+]
+},
+{
+"name": "Registrar solicitante",
+"request": {
+"method": "POST",
+"url": "{{base}}/auth/registrar",
+"header": [
+{
+"key": "Content-Type",
+"value": "application/json"
+}
+],
+"body": {
+"mode": "raw",
+"raw": "{\"nome\":\"Ana\",\"matricula\":\"S{{rodada}}\",\"email\":\"aluno{{rodada}}@example.org\",\"senha\":\"DemoIFRN2026\"}"
+}
+},
+"event": [
+{
+"listen": "test",
+"script": {
+"type": "text/javascript",
+"exec": [
+"pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+]
+}
+}
+]
+},
+{
+"name": "Login solicitante",
+"request": {
+"method": "POST",
+"url": "{{base}}/auth/login",
+"header": [
+{
+"key": "Content-Type",
+"value": "application/json"
+}
+],
+"body": {
+"mode": "raw",
+"raw": "{\"email\":\"aluno{{rodada}}@example.org\",\"senha\":\"DemoIFRN2026\"}"
+}
+},
+"event": [
+{
+"listen": "test",
+"script": {
+"type": "text/javascript",
+"exec": [
+"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+"pm.collectionVariables.set(\"aluno\", pm.response.json().token);"
+]
+}
+}
+]
+},
+{
+"name": "Abrir chamado",
+"request": {
+"method": "POST",
+"url": "{{base}}/chamados",
+"header": [
+{
+"key": "Authorization",
+"value": "Bearer {{aluno}}"
+},
+{
+"key": "Content-Type",
+"value": "application/json"
+}
+],
+"body": {
+"mode": "raw",
+"raw": "{\"titulo\":\"Sem rede\",\"descricao\":\"Wi-Fi desconectado\",\"local\":\"Lab 2\",\"categoriaId\":2,\"prioridade\":\"ALTA\"}"
+}
+},
+"event": [
+{
+"listen": "test",
+"script": {
+"type": "text/javascript",
+"exec": [
+"pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+"pm.collectionVariables.set(\"id\", pm.response.json().id);"
+]
+}
+}
+]
+},
+{
+"name": "Acesso negado ao solicitante",
+"request": {
+"method": "PATCH",
+"url": "{{base}}/chamados/{{id}}/assumir",
+"header": [
+{
+"key": "Authorization",
+"value": "Bearer {{aluno}}"
+}
+]
+},
+"event": [
+{
+"listen": "test",
+"script": {
+"type": "text/javascript",
+"exec": [
+"pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+]
+}
+}
+]
+},
+{
+"name": "Login técnico",
+"request": {
+"method": "POST",
+"url": "{{base}}/auth/login",
+"header": [
+{
+"key": "Content-Type",
+"value": "application/json"
+}
+],
+"body": {
+"mode": "raw",
+"raw": "{\"email\":\"tecnico{{rodada}}@example.org\",\"senha\":\"DemoIFRN2026\"}"
+}
+},
+"event": [
+{
+"listen": "test",
+"script": {
+"type": "text/javascript",
+"exec": [
+"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+"pm.collectionVariables.set(\"tecnico\", pm.response.json().token);"
+]
+}
+}
+]
+},
+{
+"name": "Assumir",
+"request": {
+"method": "PATCH",
+"url": "{{base}}/chamados/{{id}}/assumir",
+"header": [
+{
+"key": "Authorization",
+"value": "Bearer {{tecnico}}"
+}
+]
+},
+"event": [
+{
+"listen": "test",
+"script": {
+"type": "text/javascript",
+"exec": [
+"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+]
+}
+}
+]
+},
+{
+"name": "Interagir",
+"request": {
+"method": "POST",
+"url": "{{base}}/chamados/{{id}}/interacoes",
+"header": [
+{
+"key": "Authorization",
+"value": "Bearer {{tecnico}}"
+},
+{
+"key": "Content-Type",
+"value": "application/json"
+}
+],
+"body": {
+"mode": "raw",
+"raw": "{\"texto\":\"Reiniciei o ponto de acesso.\"}"
+}
+},
+"event": [
+{
+"listen": "test",
+"script": {
+"type": "text/javascript",
+"exec": [
+"pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+]
+}
+}
+]
+},
+{
+"name": "Resolver",
+"request": {
+"method": "PATCH",
+"url": "{{base}}/chamados/{{id}}/resolver",
+"header": [
+{
+"key": "Authorization",
+"value": "Bearer {{tecnico}}"
+},
+{
+"key": "Content-Type",
+"value": "application/json"
+}
+],
+"body": {
+"mode": "raw",
+"raw": "{\"solucao\":\"Conexão restabelecida e testada.\"}"
+}
+},
+"event": [
+{
+"listen": "test",
+"script": {
+"type": "text/javascript",
+"exec": [
+"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+]
+}
+}
+]
+},
+{
+"name": "Consultar histórico",
+"request": {
+"method": "GET",
+"url": "{{base}}/chamados/{{id}}",
+"header": [
+{
+"key": "Authorization",
+"value": "Bearer {{aluno}}"
+}
+]
+},
+"event": [
+{
+"listen": "test",
+"script": {
+"type": "text/javascript",
+"exec": [
+"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+]
+}
+}
+]
+}
+]
+}
